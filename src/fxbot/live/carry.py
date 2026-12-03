@@ -102,7 +102,13 @@ def combined_targets(
     max_positions: int,
     eligible: set[str] | None = None,
 ) -> dict[str, int]:
-    """USD-pair carry first, then the best-paying crosses fill the remaining slots."""
+    """USD-pair carry first, then the best-paying crosses fill the remaining slots.
+
+    USD pairs get at most half the slots each way, so their picks never exceed
+    ``max_positions`` and the cap drops the lowest-ranked picks, not whichever comes last.
+    """
+    n_long = min(n_long, (max_positions + 1) // 2)
+    n_short = min(n_short, max_positions // 2)
     usd = carry_targets(rates, usd_pairs, n_long=n_long, n_short=n_short, eligible=eligible)
     used = sum(1 for v in usd.values() if v)
     cross = cross_carry_targets(rates, cross_pairs, n=max_positions - used, eligible=eligible)

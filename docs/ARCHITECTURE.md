@@ -70,11 +70,11 @@ This is a deliberately simple, well-known baseline. The point is to prove the pi
 
 | Limit | Default |
 |---|---|
-| Risk per trade | **2%** of equity (owner's choice, 2026-11-23; the maximum the code allows) |
-| Max daily loss | 2% of start-of-day equity, which halts new entries until the next day |
+| Risk per trade | **1%** of equity (owner, 2026-12-03, cut from 2% before the first live run; the code allows at most 2%) |
+| Max daily loss | **4%** of start-of-day equity (owner, 2026-12-03; was 2%), which halts new entries until the next day |
 | Max drawdown from peak | **15%** (owner, 2026-12-03; was 10%): halts everything and alerts (needs a manual resume) |
-| Max open positions | **16** (owner, 2026-12-03; was 12): USD-pair carry, then the best-paying cross pairs fill the free slots. No per-currency limit. |
-| Max total open risk | **32%** of equity (16 × 2%, owner, 2026-12-03; the code allows at most 35%). Far above the drawdown halt, which is only checked when a run happens. |
+| Max open positions | **6** (owner, 2026-12-03; was 16): USD-pair carry (at most half the slots each way), then the best-paying cross pairs fill the free slots. No per-currency limit. |
+| Max total open risk | **6%** of equity (6 × 1%, owner, 2026-12-03; was 32%; the code allows at most 35%). Well inside the 15% drawdown halt. |
 | Margin | a new position is skipped if margin used would exceed 90% of NAV |
 | Stop-loss | required on every order. Orders without one are rejected. |
 | Spread guard | skip the entry if the current spread is more than 2× the pair's typical spread |

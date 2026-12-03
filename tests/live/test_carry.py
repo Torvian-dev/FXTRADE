@@ -75,3 +75,18 @@ def test_combined_fills_slots_left_by_usd_pairs_up_to_max():
     cross = [p for p in CROSS if t[p]]
     assert len(usd) == 4 and len(cross) == 2  # 4 USD positions, crosses fill the other 2
     assert set(cross) == {"CHF_ZAR", "AUD_CHF"}  # the two best-paying crosses
+
+
+def test_combined_never_exceeds_max_positions_even_with_more_usd_picks():
+    # Default 4 long + 4 short USD picks into 6 slots: USD gets 3 + 3, the lowest-ranked drop.
+    t = combined_targets({**RATES, **CROSS}, PAIRS, list(CROSS), n_long=4, n_short=4,
+                         max_positions=6)  # fmt: skip
+    assert sum(1 for v in t.values() if v) <= 6
+    expected = carry_targets(RATES, PAIRS, n_long=3, n_short=3)
+    assert {p: t[p] for p in PAIRS} == expected
+
+
+def test_combined_unchanged_when_max_positions_has_room():
+    t = combined_targets({**RATES, **CROSS}, PAIRS, list(CROSS), n_long=4, n_short=4,
+                         max_positions=16)  # fmt: skip
+    assert {p: t[p] for p in PAIRS} == carry_targets(RATES, PAIRS, n_long=4, n_short=4)

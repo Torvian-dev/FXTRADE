@@ -52,10 +52,10 @@ The live bots ship with their original owner's settings. Review them before trad
 
 | Setting | FX default | Crypto default | Where |
 |---|---|---|---|
-| Risk per position | 2% | 2% | `src/fxbot/risk/manager.py` (`RiskLimits`), `src/fxbot/live/crypto_runner.py` (`CRYPTO_LIMITS`) |
-| Max positions | 16 | 14 | same |
-| Max total open risk | 32% | 20% | same |
-| Daily loss: stop new entries | 2% | 10% | same |
+| Risk per position | 1% | 2% | `src/fxbot/risk/manager.py` (`RiskLimits`), `src/fxbot/live/crypto_runner.py` (`CRYPTO_LIMITS`) |
+| Max positions | 6 | 14 | same |
+| Max total open risk | 6% | 20% | same |
+| Daily loss: stop new entries | 4% | 10% | same |
 | **Drawdown: sell everything and stop** | **15%** | **50%** | same |
 | Margin sanity cap | 90% of NAV | spot only, no leverage | `live/runner.py`, `live/crypto_runner.py` |
 

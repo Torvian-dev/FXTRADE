@@ -71,7 +71,7 @@ def test_total_open_risk_cap_counts_the_new_trade():
 
 
 def test_daily_loss_blocks_entries_but_does_not_close():
-    s = with_(STATE, nav=97.9, day_start_nav=100.0, peak_nav=100.0)
+    s = with_(STATE, nav=95.9, day_start_nav=100.0, peak_nav=100.0)
     assert trading_status(s, LIMITS)[0] is TradingStatus.NO_NEW_ENTRIES
     assert not check_entry(INTENT, s, LIMITS).approved
 
@@ -112,20 +112,20 @@ def test_only_the_units_cap_comes_from_the_environment():
     env = {"MAX_UNITS_PER_TRADE": "50", "RISK_PER_TRADE": "0.05", "MAX_DRAWDOWN": "0.9"}
     limits = RiskLimits.from_env(env)
     assert limits.max_units_per_trade == 50
-    assert limits.risk_per_trade == 0.02 and limits.max_drawdown == 0.15
+    assert limits.risk_per_trade == 0.01 and limits.max_drawdown == 0.15
     assert RiskLimits.from_env({}).max_units_per_trade == 10_000
 
 
 def test_owner_chosen_defaults():
     d = RiskLimits()
-    assert (d.risk_per_trade, d.max_total_open_risk, d.max_open_positions) == (0.02, 0.32, 16)
-    assert (d.max_daily_loss, d.max_drawdown, d.max_notional_multiple) == (0.02, 0.15, 5.0)
+    assert (d.risk_per_trade, d.max_total_open_risk, d.max_open_positions) == (0.01, 0.06, 6)
+    assert (d.max_daily_loss, d.max_drawdown, d.max_notional_multiple) == (0.04, 0.15, 5.0)
 
 
-def test_two_percent_risk_on_100_pounds():
+def test_one_percent_risk_on_100_pounds():
     d = check_entry(INTENT, STATE, RiskLimits())
-    assert d.approved and d.units == math.floor(2.0 / (0.018 * 0.79)) == 140
-    assert d.risk_amount <= 2.0
+    assert d.approved and d.units == math.floor(1.0 / (0.018 * 0.79)) == 70
+    assert d.risk_amount <= 1.0
 
 
 def test_position_value_cap_shrinks_low_volatility_positions():
@@ -134,7 +134,7 @@ def test_position_value_cap_shrinks_low_volatility_positions():
     d = check_entry(tight, STATE, RiskLimits())
     assert d.approved
     assert d.units * 0.66 * 0.79 <= 5 * 100 + 1e-9
-    assert d.risk_amount < 2.0  # smaller than the 2% budget because the value cap binds
+    assert d.risk_amount < 1.0  # smaller than the 1% budget because the value cap binds
 
 
 @pytest.mark.parametrize("kwargs", [{"max_total_open_risk": 0.5}, {"max_notional_multiple": 50}])
@@ -143,18 +143,32 @@ def test_exposure_caps_cannot_be_set_dangerously_high(kwargs):
         RiskLimits(**kwargs)
 
 
-def test_sixteenth_position_fits_at_2pct_but_a_seventeenth_does_not():
+def test_sixth_position_fits_at_1pct_but_a_seventh_does_not():
     d = RiskLimits()
-    # 15 positions open with 29.9% at risk: a 16th 2% position takes it to ~32%, the cap.
-    s15 = with_(STATE, open_positions=15, open_risk=29.9)
-    assert check_entry(INTENT, s15, d).approved
-    s16 = with_(STATE, open_positions=16, open_risk=29.9)
-    assert not check_entry(INTENT, s16, d).approved
+    # 5 positions open with 4.9% at risk: a 6th 1% position takes it to ~6%, the cap.
+    s5 = with_(STATE, open_positions=5, open_risk=4.9)
+    assert check_entry(INTENT, s5, d).approved
+    s6 = with_(STATE, open_positions=6, open_risk=4.9)
+    d6 = check_entry(INTENT, s6, d)
+    assert not d6.approved and any("open positions" in r for r in d6.reasons)
 
 
-def test_total_open_risk_cap_still_binds_at_32pct():
-    d = check_entry(INTENT, with_(STATE, open_positions=5, open_risk=31.0), RiskLimits())
+def test_total_open_risk_cap_binds_at_6pct():
+    d = check_entry(INTENT, with_(STATE, open_positions=2, open_risk=5.5), RiskLimits())
     assert not d.approved and any("total open risk" in r for r in d.reasons)
+
+
+def test_daily_loss_of_4pct_stops_new_entries_but_3pct_does_not():
+    d = RiskLimits()
+    assert trading_status(with_(STATE, nav=96.0, peak_nav=100.0), d)[0] == (
+        TradingStatus.NO_NEW_ENTRIES
+    )
+    assert trading_status(with_(STATE, nav=97.0, peak_nav=100.0), d)[0] == TradingStatus.OK
+
+
+def test_one_percent_risk_cannot_be_raised_from_the_environment():
+    limits = RiskLimits.from_env({"RISK_PER_TRADE": "0.02", "MAX_OPEN_POSITIONS": "16"})
+    assert (limits.risk_per_trade, limits.max_open_positions) == (0.01, 6)
 
 
 def test_total_open_risk_cannot_be_set_above_35pct():
