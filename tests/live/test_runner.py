@@ -171,7 +171,7 @@ def test_daily_loss_opens_nothing_but_keeps_positions(tmp_path):
     save_state(
         BotState(peak_nav=100.0, day="2026-12-01", day_start_nav=100.0), tmp_path / "state.json"
     )
-    b = FakeBroker(nav=95.5, trades=[trade("USD_TRY", -10, "A")])
+    b = FakeBroker(nav=97.5, trades=[trade("USD_TRY", -10, "A")])
     r = run(b, tmp_path)
     assert r.status == "no_new_entries"
     assert b.orders == [] and b.closed == []

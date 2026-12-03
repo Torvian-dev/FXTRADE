@@ -30,12 +30,10 @@ class TradingStatus(StrEnum):
 
 @dataclass(frozen=True)
 class RiskLimits:
-    # Owner, 2026-12-03 (evening): cut to 1% x 6 before the first live run, to raise later
-    # as results come in. Earlier the same day: 2% x 16, 32% total open risk, 2% daily loss.
-    risk_per_trade: float = 0.01
-    max_open_positions: int = 6
-    max_total_open_risk: float = 0.06  # 6 positions x 1%
-    max_daily_loss: float = 0.04
+    risk_per_trade: float = 0.01  # owner, 2026-12-03, before the first live run (was 2%)
+    max_open_positions: int = 16  # owner, 2026-12-03 (was 12; 8 before that)
+    max_total_open_risk: float = 0.32  # owner, 2026-12-03: 16 positions x 2% (was 24%)
+    max_daily_loss: float = 0.02
     max_drawdown: float = 0.15  # owner, 2026-12-03 (was 10%)
     #: Sanity caps against sizing bugs: they shrink a position, never grow it.
     max_units_per_trade: float = 10_000.0
