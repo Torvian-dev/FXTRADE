@@ -1,0 +1,63 @@
+name: Morning report
+
+# Posts a read-only FX bot snapshot to Discord every morning (it never trades).
+# Needs repository secret DISCORD_WEBHOOK_URL (plus the OANDA secrets the bot already uses).
+# Runs at 06:45 UTC so it usually lands around 7am UK time in winter (8am in British Summer
+# Time). GitHub can start scheduled runs late.
+
+on:
+  schedule:
+    - cron: "45 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OANDA_ENV: live
+      ALLOW_LIVE_TRADING: "true"
+      OANDA_API_TOKEN: ${{ secrets.OANDA_API_TOKEN }}
+      OANDA_ACCOUNT_ID: ${{ secrets.OANDA_ACCOUNT_ID || vars.OANDA_ACCOUNT_ID }}
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      FXBOT_DATA_DIR: bot-state
+    steps:
+      - name: Check Discord is set up
+        id: setup
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "Discord isn't set up yet: add the DISCORD_WEBHOOK_URL secret." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == 'true'
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          ref: bot-state
+          path: bot-state
+      - uses: astral-sh/setup-uv@v6
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+        if: steps.setup.outputs.ready == 'true'
+      - name: Build report
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          if uv run fxbot morning-report > raw.txt 2>&1; then
+            grep -v -e "INFO httpx" -e "UV_NATIVE_TLS" raw.txt > report.txt
+          else
+            { echo "⚠️ Morning report failed to build:"; grep -v "INFO httpx" raw.txt | tail -5; } > report.txt
+          fi
+          tee -a "$GITHUB_STEP_SUMMARY" < report.txt
+      - name: Post to Discord
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          jq -Rs '{content: .[0:1990]}' report.txt | curl -fsS -X POST \
+            -H "Content-Type: application/json" --data @- "$DISCORD_WEBHOOK_URL"

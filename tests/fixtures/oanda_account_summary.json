@@ -1,0 +1,18 @@
+{
+  "account": {
+    "id": "101-004-1234567-001",
+    "alias": "Primary",
+    "currency": "GBP",
+    "balance": "100000.0000",
+    "NAV": "100012.3400",
+    "unrealizedPL": "12.3400",
+    "pl": "0.0000",
+    "marginUsed": "333.3300",
+    "marginAvailable": "99679.0100",
+    "openTradeCount": 1,
+    "openPositionCount": 1,
+    "pendingOrderCount": 0,
+    "lastTransactionID": "6"
+  },
+  "lastTransactionID": "6"
+}

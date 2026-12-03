@@ -1,0 +1,104 @@
+name: Crypto trading
+
+# Daily long-only Turtle 55 on Coinbase GBP markets, plus a manual control panel
+# (Actions tab → "Crypto trading" → Run workflow): dry-run, live-run, halt, resume.
+#
+# Needs repository secrets COINBASE_API_KEY_NAME and COINBASE_API_PRIVATE_KEY (a Coinbase
+# Developer Platform key with View + Trade permissions ONLY, ideally scoped to a dedicated
+# portfolio). Until both exist, runs just report that crypto isn't set up yet.
+# State and log live on the `bot-state` branch under crypto-live/.
+
+on:
+  schedule:
+    - cron: "30 0 * * *" # 00:30 UTC daily, just after the 00:00 UTC daily candle closes
+    - cron: "30 4 * * *" # backup in case GitHub starts the first run late
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "What to do"
+        type: choice
+        options: [dry-run, live-run, halt, resume]
+        default: dry-run
+
+permissions:
+  contents: write
+
+concurrency:
+  group: crypto-trading
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ALLOW_LIVE_TRADING: "true"
+      COINBASE_API_KEY_NAME: ${{ secrets.COINBASE_API_KEY_NAME }}
+      COINBASE_API_PRIVATE_KEY: ${{ secrets.COINBASE_API_PRIVATE_KEY }}
+      FXBOT_DATA_DIR: bot-state
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      MODE: ${{ github.event_name == 'schedule' && 'live-run' || inputs.mode }}
+    steps:
+      - name: Check crypto is set up
+        id: setup
+        run: |
+          if [ -z "$COINBASE_API_KEY_NAME" ] || [ -z "$COINBASE_API_PRIVATE_KEY" ]; then
+            echo "Crypto isn't set up yet: add COINBASE_API_KEY_NAME and COINBASE_API_PRIVATE_KEY secrets." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == 'true'
+
+      - name: Fetch bot state
+        if: steps.setup.outputs.ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: bot-state
+          path: bot-state
+
+      - uses: astral-sh/setup-uv@v6
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          python-version: "3.12"
+
+      - run: uv sync --locked
+        if: steps.setup.outputs.ready == 'true'
+
+      - name: Run (${{ env.MODE }})
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          set -o pipefail
+          case "$MODE" in
+            dry-run)  cmd="fxbot crypto-live-run --dry-run" ;;
+            live-run) cmd="fxbot crypto-live-run" ;;
+            halt)     cmd="fxbot crypto-halt" ;;
+            resume)   cmd="fxbot crypto-halt --resume" ;;
+            *) echo "Unknown mode: $MODE"; exit 1 ;;
+          esac
+          uv run $cmd 2>&1 | grep -v "INFO httpx" | tee output.txt
+          { echo '```'; cat output.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save bot state
+        # Always save: positions are recorded after every order, even if a later step failed.
+        if: always() && steps.setup.outputs.ready == 'true'
+        working-directory: bot-state
+        run: |
+          git config user.name "fxbot"
+          git config user.email "fxbot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No state changes"; exit 0; fi
+          git commit -m "Crypto bot state after $MODE ($(date -u +%Y-%m-%dT%H:%MZ))"
+          for i in 1 2 3 4; do
+            git pull --rebase origin bot-state && git push origin HEAD:bot-state && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
+
+      - name: Alert Discord on failure
+        if: failure() && env.DISCORD_WEBHOOK_URL != ''
+        run: |
+          msg="⚠️ **Crypto bot run failed** ($MODE). Positions keep their stop-losses. Details: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          jq -n --arg c "$msg" '{content: $c}' | curl -fsS -X POST -H "Content-Type: application/json" --data @- "$DISCORD_WEBHOOK_URL"

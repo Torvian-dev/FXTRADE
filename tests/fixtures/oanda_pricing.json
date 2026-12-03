@@ -1,0 +1,25 @@
+{
+  "time": "2026-11-23T10:15:03.123456789Z",
+  "prices": [
+    {
+      "type": "PRICE",
+      "instrument": "EUR_USD",
+      "time": "2026-11-23T10:15:02.987654321Z",
+      "tradeable": true,
+      "bids": [{"price": "1.08512", "liquidity": 1000000}],
+      "asks": [{"price": "1.08524", "liquidity": 1000000}],
+      "closeoutBid": "1.08512",
+      "closeoutAsk": "1.08524"
+    },
+    {
+      "type": "PRICE",
+      "instrument": "USD_JPY",
+      "time": "2026-11-23T10:15:01.000000000Z",
+      "tradeable": false,
+      "bids": [{"price": "151.234", "liquidity": 1000000}],
+      "asks": [{"price": "151.251", "liquidity": 1000000}],
+      "closeoutBid": "151.234",
+      "closeoutAsk": "151.251"
+    }
+  ]
+}
