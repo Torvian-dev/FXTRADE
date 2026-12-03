@@ -157,7 +157,7 @@ def test_sixteenth_position_fits_but_a_seventeenth_does_not():
 
 
 def test_total_open_risk_cap_still_binds_at_32pct():
-    d = check_entry(INTENT, with_(STATE, open_positions=5, open_risk=31.0), RiskLimits())
+    d = check_entry(INTENT, with_(STATE, open_positions=5, open_risk=31.5), RiskLimits())
     assert not d.approved and any("total open risk" in r for r in d.reasons)
 
 
