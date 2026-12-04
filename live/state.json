@@ -1,1 +1,8 @@
-{}
+{
+  "peak_nav": 100.0,
+  "day": "2026-12-04",
+  "day_start_nav": 100.0,
+  "kill_switch": false,
+  "kill_reason": "",
+  "last_rebalance_month": null
+}
